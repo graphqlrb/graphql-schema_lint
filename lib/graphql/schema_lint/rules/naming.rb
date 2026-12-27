@@ -65,9 +65,9 @@ module GraphQL
           name = field.name
           prefix = field.owner.name
           matches = options[:case_sensitive] ? name.start_with?(prefix) : name.downcase.start_with?(prefix.downcase)
-          return unless matches
-
           suffix = name[prefix.length..]
+          return unless matches && suffix.match?(/\A(?:[A-Z_]|\z)/)
+
           replacement = suffix.empty? ? "name" : LintCore::Naming.convert(suffix, "camelCase")
           violation(field, location: :name, replacement:)
         end

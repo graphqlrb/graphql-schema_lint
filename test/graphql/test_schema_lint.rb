@@ -212,6 +212,15 @@ class TestSchemaLint < Minitest::Test
     assert_includes result.reportable.first.suggestion, "ApiUserInput"
   end
 
+  def test_typename_prefix_ends_at_a_word_boundary
+    result = run_sdl(<<~GRAPHQL, "rules" => {"no-typename-prefix" => true})
+      type Query { post: Post request: HTTPRequest }
+      type Post { id: ID postalCode: String posted: Boolean posts: Int postTitle: String post_id: ID post: String }
+      type HTTPRequest { httpRequestID: ID httpRequests: Int }
+    GRAPHQL
+    assert_equal %w[Post.postTitle Post.post_id Post.post HTTPRequest.httpRequestID].sort, result.reportable.map(&:coordinate).sort
+  end
+
   def test_relay_preset_accepts_a_connection
     schema = <<~GRAPHQL
       type Query { users(first: Int, after: String): UserConnection }
