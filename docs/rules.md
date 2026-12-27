@@ -251,7 +251,7 @@ type Query { id: ID } type Mutation { cancel: CancelPayload } type CancelPayload
 
 ## `naming-convention`
 
-Use consistent names for schema definitions.
+Use consistent names for schema definitions. Names that Apollo Federation prescribes, such as `_entities`, are accepted.
 
 Default severity `error`.
 

@@ -4,7 +4,9 @@ module GraphQL
   module SchemaLint
     module Rules
       class NamingConvention < BuiltinRule
-        metadata "naming-convention", :naming, :error, "Use consistent names for schema definitions."
+        metadata "naming-convention", :naming, :error, "Use consistent names for schema definitions. Names that Apollo Federation prescribes, such as `_entities`, are accepted."
+
+        FEDERATION_NAMES = %w[_Any _Entity _Service _entities _service].freeze
 
         {
           types: "PascalCase", fields: "camelCase", arguments: "camelCase", input_fields: "camelCase",
@@ -33,6 +35,8 @@ module GraphQL
         private
 
         def check(member, event)
+          return if FEDERATION_NAMES.include?(member.name)
+
           keys = target_keys(member, event).map(&:to_sym).reject { |key| key == :root_fields }
           rules = keys.reduce({}) { |combined, key| combined.merge(options.fetch(key)) }
           return if LintCore::Naming.valid?(member.name, rules)

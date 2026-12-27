@@ -201,6 +201,21 @@ class TestSchemaLint < Minitest::Test
     assert_equal [2], locations
   end
 
+  def test_naming_accepts_the_names_of_apollo_federation
+    result = run_sdl(<<~GRAPHQL, "rules" => {"naming-convention" => "error"})
+      scalar _Any
+      union _Entity = User
+      type _Service { sdl: String }
+      type User { id: ID! }
+      type Query {
+        _entities(representations: [_Any!]!): [_Entity]!
+        _service: _Service!
+        _other: Int
+      }
+    GRAPHQL
+    assert_equal ["Query._other"], result.diagnostics.map(&:coordinate)
+  end
+
   def test_naming_type_options_extend_global_types
     options = {"types" => {"prefix" => "Api"}, "input_object_types" => {"suffix" => "Input"}}
     result = run_sdl(<<~GRAPHQL, "rules" => {"naming-convention" => {"options" => options}})
