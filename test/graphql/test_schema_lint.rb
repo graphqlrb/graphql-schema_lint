@@ -259,6 +259,59 @@ class TestSchemaLint < Minitest::Test
     assert_empty result.reportable
   end
 
+  def test_rule_settings_narrow_what_is_reported
+    sdl = "type Query { bad_a: ID bad_b: ID } type bad_type { id: ID }"
+    names = lambda do |setting, config = {}|
+      run_sdl(sdl, {"rules" => {"naming-convention" => setting, "require-description" => "info"}}.merge(config))
+        .diagnostics.map { |item| [item.coordinate, item.severity] }.sort
+    end
+    all = [["Query", :info], ["Query.bad_a", :warning], ["Query.bad_b", :warning], ["bad_type", :info], ["bad_type", :warning]]
+
+    assert_equal all, names.("warning")
+    assert_equal all.values_at(0, 2, 3, 4), names.({"severity" => "warning", "exclude" => ["*.bad_a"]})
+    assert_equal all.values_at(0, 3), names.({"exclude" => ["**/*.graphql"]})
+    assert_equal all.values_at(0, 3), names.(false)
+    assert_equal all.values_at(0, 3), names.("warning", "only" => ["require-description"])
+    assert_equal all.values_at(0, 3), names.("warning", "except" => ["naming-convention"])
+  end
+
+  def test_an_unknown_rule_is_a_configuration_error_with_a_suggestion
+    [{"rules" => {"naming-conventions" => true}}, {"only" => ["naming-conventions"]}].each do |config|
+      result = run_sdl("type Query { id: ID }", config)
+      assert_equal 2, result.exit_status
+      assert_equal "Unknown schema rule naming-conventions. Did you mean naming-convention?", result.diagnostics.fetch(0).message
+    end
+  end
+
+  def test_a_rule_that_raises_is_reported_and_the_others_still_run
+    rule = Class.new(GraphQL::SchemaLint::Rule) do
+      id "acme/broken"
+      def on_field(field) = raise("cannot check #{field.coordinate}")
+    end
+    GraphQL::SchemaLint.register_rule(rule)
+    result = run_sdl("type Query { bad_name: ID }", "rules" => {"acme/broken" => "warning", "naming-convention" => "warning"})
+
+    assert_equal 1, result.exit_status
+    assert_equal [["core/rule-error", "acme/broken: cannot check Query.bad_name"], ["naming-convention", nil]],
+      result.diagnostics.map { |item| [item.rule_id, (item.message if item.rule_id == "core/rule-error")] }.sort_by(&:first)
+  end
+
+  def test_rake_task_fails_when_the_schema_has_errors
+    require "graphql/schema_lint/rake_task"
+    Dir.mktmpdir do |directory|
+      config = File.join(directory, "lint.yml")
+      File.write(config, "version: 1\nextends: []\nschema: {sources: [schema.graphql]}\nrules: {naming-convention: error}\n")
+      GraphQL::SchemaLint::RakeTask.new(:schema_lint_test) { |task| task.config = config }
+      task = Rake::Task[:schema_lint_test]
+
+      File.write(File.join(directory, "schema.graphql"), "type Query { goodName: ID }")
+      capture_io { task.execute }
+      File.write(File.join(directory, "schema.graphql"), "type Query { bad_name: ID }")
+      _, errors = capture_io { assert_equal 1, assert_raises(SystemExit) { task.execute }.status }
+      assert_includes errors, "GraphQL schema lint failed with status 1."
+    end
+  end
+
   def test_rule_inventory_has_all_examples
     assert_equal GraphQL::SchemaLint::BUILTINS.keys.sort, CASES.keys.sort
   end
