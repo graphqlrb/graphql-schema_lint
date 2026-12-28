@@ -296,6 +296,168 @@ class TestSchemaLint < Minitest::Test
       result.diagnostics.map { |item| [item.rule_id, (item.message if item.rule_id == "core/rule-error")] }.sort_by(&:first)
   end
 
+  def test_debug_prints_the_backtrace_of_an_error
+    rule = Class.new(GraphQL::SchemaLint::Rule) do
+      id "acme/raising"
+      default_severity :error
+      option :in_options, type: :boolean, default: false
+
+      def self.resolve_options(settings)
+        super.tap { |options| raise "cannot read the options" if options[:in_options] }
+      end
+
+      def on_field(_) = raise("cannot check a field")
+    end
+    GraphQL::SchemaLint.register_rule(rule)
+    {
+      {} => [1, "core/rule-error", "acme/raising: cannot check a field"],
+      {in_options: true} => [3, "core/internal-error", "Internal error: cannot read the options"]
+    }.each do |options, expected|
+      run = -> { run_sdl("type Query { id: ID }", "rules" => {"acme/raising" => {"options" => options}}, "debug" => true) }
+      _, errors = capture_io do
+        result = run.call
+        assert_equal expected, [result.exit_status, *result.diagnostics.flat_map { |item| [item.rule_id, item.message] }]
+      end
+      assert_match(/#{expected.last[/cannot.*/]}.*test_schema_lint\.rb/m, errors)
+      assert_silent { run_sdl("type Query { id: ID }", "rules" => {"acme/raising" => {"options" => options}}) }
+    end
+  end
+
+  def test_an_invalid_schema_is_not_checked_further
+    result = run_sdl("type Query { bad_name: Missing }", "rules" => {"naming-convention" => "error"})
+    assert_equal [2, ["core/invalid-schema"]], [result.exit_status, result.diagnostics.map(&:rule_id)]
+  end
+
+  def test_says_which_setting_is_invalid
+    rule = Class.new(GraphQL::SchemaLint::Rule) do
+      id "acme/fatal"
+      default_severity :fatal
+    end
+    GraphQL::SchemaLint.register_rule(rule)
+    {
+      {"rules" => {"acme/fatal" => true}} => "Invalid severity in rules.acme/fatal.severity: fatal",
+      {"schema" => "schema.graphql"} => "schema must contain sources, prelude, or skip_checks.",
+      {"schema" => {"source" => "schema.graphql"}} => "schema must contain sources, prelude, or skip_checks.",
+      {"schema" => {"prelude" => "schema.graphql"}} => "schema.prelude must be a list of strings.",
+      {"schema" => {"skip_checks" => "TS-01"}} => "schema.skip_checks must be a list of strings.",
+      {"emit_generated_sdl" => 1} => "emit_generated_sdl must be a string.",
+      {"require" => ["./missing.rb"]} => /cannot load such file/
+    }.each do |config, message|
+      result = run_sdl("type Query { id: ID }", config)
+      assert_equal [2, "core/config-error", true], [result.exit_status, *result.diagnostics.fetch(0).then { |item| [item.rule_id, item.fatal?] }]
+      assert_operator message, :===, result.diagnostics.fetch(0).message
+    end
+  end
+
+  def test_rejects_rules_that_cannot_be_registered
+    [nil, Object, GraphQL::SchemaLint::Rule].each do |rule|
+      error = assert_raises(GraphQL::LintCore::InputError) { GraphQL::SchemaLint.register_rule(rule) }
+      assert_equal "Expected a SchemaLint::Rule subclass.", error.message
+    end
+    [nil, "result", "Acme/result", "acme/result/kind"].each do |name|
+      error = assert_raises(GraphQL::LintCore::InputError) { GraphQL::SchemaLint.register_rule(Class.new(GraphQL::SchemaLint::Rule) { id name }) }
+      assert_equal "Custom schema rule IDs must use a namespace/name.", error.message
+    end
+    rule = Class.new(GraphQL::SchemaLint::Rule) { id "acme/registered-once" }
+    GraphQL::SchemaLint.register_rule(rule)
+    error = assert_raises(GraphQL::LintCore::InputError) { GraphQL::SchemaLint.register_rule(rule) }
+    assert_equal "Duplicate schema rule: acme/registered-once", error.message
+  end
+
+  def test_the_test_helper_accepts_an_id_and_a_registered_rule
+    2.times do
+      assert_diagnostics(rule: MutationResultRule, sdl: "type Query { id: ID }", expected: [])
+      assert_diagnostics(rule: "naming-convention", sdl: "type Query { bad_name: ID }", expected: [{"coordinate" => "Query.bad_name"}])
+    end
+    assert_raises(Minitest::Assertion) { assert_diagnostics(rule: "naming-convention", sdl: "type Query { id: ID }", expected: [{coordinate: "Query.id"}]) }
+  end
+
+  def test_the_test_helper_raises_when_the_rule_cannot_be_checked
+    rule = Class.new(GraphQL::SchemaLint::Rule) do
+      id "acme/unusable"
+      default_severity :error
+      def on_type(_) = raise("cannot check a type")
+    end
+    {
+      [rule, "type Query { id: ID }"] => "acme/unusable: cannot check a type",
+      ["naming-convention", "type Query { id: Missing }"] => "Unknown type `Missing`."
+    }.each do |(checked, sdl), message|
+      error = assert_raises(ArgumentError) { assert_diagnostics(rule: checked, sdl: sdl, expected: []) }
+      assert_equal message, error.message
+    end
+  end
+
+  def test_the_rspec_helper_compares_the_diagnostics
+    require "graphql/schema_lint/rspec"
+    example = Class.new do
+      include GraphQL::SchemaLint::RSpec
+
+      def expect(actual) = Struct.new(:actual) { def to(matcher) = matcher.call(actual) }.new(actual)
+      def eq(expected) = ->(actual) { actual == expected || raise("#{actual} is not #{expected}") }
+    end.new
+    schema = {rule: "no-typename-prefix", sdl: "type Query { user: User } type User { userId: ID }"}
+    example.expect_diagnostics(**schema, expected: [{coordinate: "User.userId"}])
+    example.expect_diagnostics(**schema, expected: [], options: {ignore: ["User.userId"]})
+    assert_raises(RuntimeError) { example.expect_diagnostics(**schema, expected: []) }
+  end
+
+  def test_cli_reads_schemas_from_options_and_arguments
+    in_directory("a.graphql" => "type Query { bad_a: ID }", "b.graphql" => "type User { bad_b: ID }", "c.graphql" => "type Post { bad_c: ID }",
+      "schema.graphql" => "type Query { bad_d: ID }") do
+      only = %w[--only naming-convention]
+      assert_equal %w[Query.bad_d], coordinates(only)
+      assert_equal %w[Query.bad_a User.bad_b], coordinates([*only, "--schema", "a.graphql", "--schema", "b.graphql"])
+      assert_equal %w[Post.bad_c Query.bad_a User.bad_b], coordinates([*only, "--schema", "a.graphql", "b.graphql", "c.graphql"])
+    end
+  end
+
+  def test_cli_saves_the_sdl_of_a_generated_schema
+    in_directory("schema.json" => GraphQL::Schema.from_definition("type Query { bad_name: ID }").to_json) do
+      assert_equal %w[Query.bad_name], coordinates(%w[schema.json --only naming-convention --emit-generated-sdl generated.graphql])
+      assert_includes File.read("generated.graphql"), "bad_name: ID"
+    end
+  end
+
+  def test_cli_explains_a_rule_with_its_examples
+    output = StringIO.new
+    assert_equal 0, GraphQL::SchemaLint::CLI.run(%w[explain naming-convention], stdout: output)
+    example = CASES.fetch("naming-convention")
+    assert_includes output.string, "\nInvalid:\n#{example.fetch("invalid")}"
+    assert_includes output.string, "\nValid:\n#{example.fetch("valid")}"
+    assert_nil GraphQL::SchemaLint.examples("acme/mutation-result")
+  end
+
+  def test_loads_the_configured_extensions
+    in_directory("schema.graphql" => "type Query { id: ID }", "extension.rb" => <<~RUBY) do
+      GraphQL::SchemaLint.register_rule(Class.new(GraphQL::SchemaLint::Rule) do
+        id "acme/extension"
+        message :found, "Found."
+        def on_field(field) = report(field, :found)
+      end)
+    RUBY
+      result = GraphQL::SchemaLint.run(config: {extends: [], require: ["./extension.rb"], rules: {"acme/extension" => "warning"}})
+      assert_equal %w[Query.id], result.diagnostics.map(&:coordinate)
+    end
+  end
+
+  def test_rake_task_describes_itself_and_uses_the_default_configuration
+    require "graphql/schema_lint/rake_task"
+    in_directory("schema.graphql" => "type Query { bad_name: ID }", ".graphql-schema-lint.yml" => "version: 1\nrules: {naming-convention: error}\n") do
+      application = Rake.application
+      record = Rake::TaskManager.record_task_metadata
+      Rake.application = Rake::Application.new
+      Rake::TaskManager.record_task_metadata = true
+      GraphQL::SchemaLint::RakeTask.new
+      task = Rake::Task[:schema_lint]
+      assert_equal "Lint the GraphQL schema", task.comment
+      output, = capture_io { assert_raises(SystemExit) { task.invoke } }
+      assert_includes output, "Query.bad_name"
+    ensure
+      Rake.application = application
+      Rake::TaskManager.record_task_metadata = record
+    end
+  end
+
   def test_rake_task_fails_when_the_schema_has_errors
     require "graphql/schema_lint/rake_task"
     Dir.mktmpdir do |directory|
@@ -317,6 +479,21 @@ class TestSchemaLint < Minitest::Test
   end
 
   private
+
+  def in_directory(files)
+    Dir.mktmpdir("schema-lint") do |directory|
+      Dir.chdir(directory) do
+        files.each { |name, text| File.write(name, text) }
+        yield
+      end
+    end
+  end
+
+  def coordinates(arguments)
+    output = StringIO.new
+    GraphQL::SchemaLint::CLI.run([*arguments, "--format", "json"], stdout: output, stderr: StringIO.new)
+    JSON.parse(output.string).fetch("diagnostics").filter_map { |item| item["coordinate"] }.sort
+  end
 
   def run_sdl(text, config)
     Tempfile.create(["schema", ".graphql"]) do |file|
