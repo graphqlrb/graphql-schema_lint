@@ -138,7 +138,16 @@ class TestSchemaLint < Minitest::Test
       assert_equal "Query.bad_name", diagnostic.fetch("coordinate")
       sarif = JSON.parse(File.read("#{path}/annotations.sarif"))
       assert_equal "naming-convention", sarif.fetch("runs").first.fetch("results").first.fetch("ruleId")
+      assert_equal "https://github.com/graphqlrb/graphql-schema_lint/blob/main/docs/rules.md#naming-convention",
+        sarif.dig("runs", 0, "tool", "driver", "rules", 0, "helpUri")
     end
+  end
+
+  def test_every_rule_links_to_a_section_of_the_reference
+    reference = File.readlines(File.expand_path("../../docs/rules.md", __dir__), chomp: true)
+    sections = reference.grep(/\A\#{2,3} /).map { |line| line.sub(/\A#+ /, "").delete("`").downcase.tr(" ", "-") }
+    links = GraphQL::SchemaLint::BUILTINS.values.map { |rule| rule.docs_url[/#(.+)\z/, 1] }
+    assert_empty links - sections
   end
 
   def test_cli_renders_configuration_errors_as_json

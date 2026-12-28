@@ -55,6 +55,7 @@ module GraphQL
     BUILTINS = Rules.constants(false).map { |name| Rules.const_get(name) }
       .select { |rule| rule.is_a?(Class) && rule < BuiltinRule && rule.id }
       .to_h { |rule| [rule.id, rule] }.freeze
+    BUILTINS.each { |id, rule| rule.docs_url("https://github.com/graphqlrb/graphql-schema_lint/blob/main/docs/rules.md##{id}") }
     PRESETS = Dir[File.join(PACKAGE, "presets/*.yml")].to_h do |file|
       [File.basename(file, ".yml"), Psych.safe_load_file(file)]
     end.freeze
