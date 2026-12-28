@@ -78,6 +78,8 @@ class TestRuleOptions < Minitest::Test
           e: Int
         }
       GRAPHQL
+      [{}, "type Query {\n      # Behind the field below.\n  a: Int\n}", ["Query.a"]],
+      [{}, "type Query {\n                 # Behind both fields below.\nx: Int a: Int }", ["Query.x"]]
     ],
     "require-deprecation-reason" => [
       [{}, 'type Query { a: Int @deprecated(reason: " ") b(c: Int @deprecated): E } enum E { A @deprecated(reason: "No longer supported") B }',
@@ -209,12 +211,13 @@ class TestRuleOptions < Minitest::Test
         type AEdge { cursor: ID! node: User } type BEdge { cursor: ID! node: Int } type CEdge { cursor: String! node: C } type C { a: Int }
         type UserEdge { cursor: Cursor node: User }
       GRAPHQL
-      [{"node_must_implement" => "Node"}, <<~GRAPHQL, ["AEdge"]]
+      [{"node_must_implement" => "Node"}, <<~GRAPHQL, ["AEdge"]],
         type Query { a: AEdge b: BEdge c: CEdge }
         interface Node { id: ID } interface Named implements Node { id: ID }
         type A { id: ID } type B implements Node { id: ID } type C implements Named & Node { id: ID }
         type AEdge { cursor: String! node: A } type BEdge { cursor: String! node: B } type CEdge { cursor: String! node: C }
       GRAPHQL
+      [{"node_must_implement" => "Node"}, "type Query { a: AEdge } interface Named { id: ID } type A implements Named { id: ID } type AEdge { cursor: String! node: A }", ["AEdge"]]
     ],
     "page-info-structure" => [
       [{}, "type Query { a: Int }", []],
@@ -229,12 +232,14 @@ class TestRuleOptions < Minitest::Test
       [{"exclude_suffixes" => ["Ref"], "exclude" => ["A*"]}, "#{USERS} type Query { a: A b: BRef c: CEdge } type A { a: Int } type BRef { a: Int } type CEdge { a: Int }", %w[CEdge PageInfo]]
     ],
     "no-unreachable-types" => [
+      [{}, "directive @unused on FIELD type Query { a: Int }", []],
       [{"ignore" => ["Lost*"]}, "type Query { a: Int } type Lost1 { a: Int } type Other { a: Int }", ["Other violation"]],
       [{"check_directives" => true, "ignore" => ["@kept"]}, <<~GRAPHQL, ["@unused unused"]]
         directive @unused on FIELD_DEFINITION directive @kept on FIELD_DEFINITION directive @used on FIELD_DEFINITION
         directive @enum on ENUM_VALUE directive @arg on ARGUMENT_DEFINITION directive @schema on SCHEMA directive @input on INPUT_FIELD_DEFINITION
+        directive @type on OBJECT
         schema @schema { query: Query }
-        type Query { a(b: I @arg): E @used } enum E { A @enum } input I { a: Int @input }
+        type Query @type { a(b: I @arg): E @used } enum E { A @enum } input I { a: Int @input }
       GRAPHQL
     ],
     "alphabetize" => [
@@ -287,6 +292,14 @@ class TestRuleOptions < Minitest::Test
       ["no-typename-prefix", {}, "type Query { a: User } type User { user: Int }"] => "Remove the type name prefix and use a name such as `name`.",
       ["naming-convention", {}, "type Query { user_name: Int }"] => "Choose a name such as `userName`.",
       ["alphabetize", {}, "type Query { b: Int a: Int }"] => "Use this order: a, b.",
+      ["naming-convention", {"fields" => {"style" => "camelCase", "forbidden_names" => ["userName"]}}, "type Query { user_name: Int }"] =>
+        "Choose a name that matches the configured convention for this element.",
+      ["mutation-payload-fields", {"required_fields" => [{"name" => "errors"}]}, "#{roots} type Mutation { a: A } type A { ok: Int }"] =>
+        "Add `errors` to the payload.",
+      ["mutation-payload-fields", {"required_fields" => [{"name" => "ok", "type" => "Boolean!"}]}, "#{roots} type Mutation { a: A } type A { ok: Int }"] =>
+        "Add `ok: Boolean!` to the payload.",
+      ["page-info-structure", {}, "type Query { a: AConnection } type AConnection { a: Int } interface PageInfo { hasNextPage: Boolean! hasPreviousPage: Boolean! startCursor: String endCursor: String }"] =>
+        "Define a page info object with these members: object type.",
       ["pagination-arguments", {"direction" => "both"}, "type Query { a(first: Int, after: Int): AConnection } type AConnection { a: Int }"] =>
         "Add or correct these arguments: after: String, last: Int, before: String."
     }.each do |(rule, options, sdl), suggestion|
@@ -321,16 +334,54 @@ class TestRuleOptions < Minitest::Test
       result = lint("directive-usage", {"requirements" => [requirement]}, "type Query { a: Int }")
       assert_equal [2, ["core/config-error"]], [result.exit_status, result.diagnostics.map(&:rule_id)], requirement.to_s
     end
+    result = lint("directive-usage", {"requirements" => [valid, "deprecated"]}, "type Query { a: Int }")
+    assert_equal "directive-usage.requirements[1] must specify a directive and a require or forbid action.", result.diagnostics.fetch(0).message
+  end
+
+  def test_rejects_required_fields_that_are_not_a_name_and_a_type
+    ["errors", {"type" => "Int"}, {"name" => 1}, {"name" => "errors", "type" => 1}, {"name" => "errors", "kind" => "Int"}].each do |field|
+      result = lint("mutation-payload-fields", {"required_fields" => [{"name" => "ok"}, field]}, "type Query { a: Int }")
+      assert_equal [2, ["mutation-payload-fields.required_fields must contain name/type mappings."]],
+        [result.exit_status, result.diagnostics.map(&:message)], field.to_s
+    end
+  end
+
+  def test_leaves_out_what_the_prelude_defines
+    Tempfile.create(["prelude", ".graphql"]) do |file|
+      file.write(<<~GRAPHQL)
+        extend type Query { b_c: Int }
+        extend input I { b_c: Int }
+        extend enum E { b_c }
+        type AConnection { b_c(d_e: Int): Int }
+        type PageInfo { b_c: Int }
+        directive @b_c(d_e: Int) on FIELD
+      GRAPHQL
+      file.flush
+      sdl = "type Query { a_b(i: I): E c: AConnection d: BConnection } input I { a_b: Int } enum E { a } type BConnection { c: Int }"
+      {"naming-convention" => %w[E.a I.a_b Query.a_b], "connection-type-structure" => %w[BConnection], "page-info-structure" => []}.each do |rule, expected|
+        assert_equal expected, lint(rule, {}, sdl, prelude: [file.path]).diagnostics.map(&:coordinate).sort, rule
+      end
+    end
+  end
+
+  def test_a_paginated_field_makes_its_type_a_connection
+    settings = {"connection-type-structure" => true, "pagination-arguments" => {options: {targets: {coordinates: ["Query.a"]}}}}
+    sdl = "type Query { a(first: Int, after: String): Items b: Other } type Items { a: Int } type Other { a: Int }"
+    assert_equal [%w[connection-type-structure Items]], run_rules(settings, sdl).diagnostics.map { |item| [item.rule_id, item.coordinate] }
   end
 
   private
 
   def lint(rule, options, sdl, **schema)
+    run_rules({rule => {options: options}}, sdl, **schema)
+  end
+
+  def run_rules(rules, sdl, **schema)
     Tempfile.create(["schema", ".graphql"]) do |file|
       file.write(sdl)
       file.flush
       GraphQL::SchemaLint.run(config: {
-        version: 1, extends: [], today: "2026-11-18", schema: {sources: [file.path], **schema}, rules: {rule => {options: options}}
+        version: 1, extends: [], today: "2026-11-18", schema: {sources: [file.path], **schema}, rules: rules
       })
     end
   end
