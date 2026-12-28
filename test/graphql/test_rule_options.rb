@@ -300,12 +300,18 @@ class TestRuleOptions < Minitest::Test
   end
 
   def test_reads_the_date_from_an_argument
-    result = lint("require-deprecation-date", {"source" => "argument", "argument" => "on"}, <<~GRAPHQL, skip_checks: ["TS-15"])
+    result = lint("require-deprecation-date", {"source" => "argument", "argument" => "on"}, <<~GRAPHQL)
       directive @deprecated(reason: String = "No longer supported", on: String) on FIELD_DEFINITION
       type Query { a: Int @deprecated(on: "2027-01-01") b: Int @deprecated(reason: "2027-01-01") c: Int @deprecated(on: "2025-01-01") }
     GRAPHQL
     dates = result.diagnostics.select { |item| item.rule_id == "require-deprecation-date" }
     assert_equal [["Query.b", :violation], ["Query.c", :overdue]], dates.map { |item| [item.coordinate, item.message_key.to_sym] }
+  end
+
+  def test_checks_only_the_connections_that_the_pattern_names
+    sdl = "type Query { a: UserConnection b: UserPage } type UserConnection { a: Int } type UserPage { a: Int }"
+    result = lint("connection-type-structure", {"connection_pattern" => "*Page"}, sdl)
+    assert_equal ["UserPage"], result.diagnostics.map(&:coordinate)
   end
 
   def test_rejects_requirements_that_cannot_be_checked

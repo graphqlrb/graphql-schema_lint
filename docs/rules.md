@@ -451,7 +451,7 @@ Default severity `warning`.
 
 - `source`. Type `enum`. Default `"reason"`. Values `reason`, `argument`.
 - `pattern`. Type `regexp`. Default `"(\\d{4}-\\d{2}-\\d{2})"`.
-- `argument`. Type `string`. Default `"deletionDate"`.
+- `argument`. Type `string`. Default `"deletionDate"`. With `source: argument`, define `@deprecated` with this argument in the schema.
 - `date_format`. Type `string`. Default `"%Y-%m-%d"`.
 - `overdue`. Type `enum`. Default `"error"`. Values `off`, `info`, `warning`, `error`.
 

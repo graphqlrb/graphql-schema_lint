@@ -15,9 +15,9 @@ module GraphQL
         end
 
         def connection_types(pattern)
-          pagination = @rule_options.dig("pagination-arguments", :targets) || {}
-          explicit_types = @index.types.values.flat_map { |owner| owner.fields.values }
-            .select { |field| connection_targets(field, pagination) }
+          pagination = @rule_options.dig("pagination-arguments", :targets)
+          paginated = pagination ? @index.types.values.flat_map { |owner| owner.fields.values } : []
+          explicit_types = paginated.select { |field| connection_targets(field, pagination) }
             .map { |field| field.type.named }.to_set
           @index.types.values.select do |type|
             !type.builtin? && !type.prelude? &&

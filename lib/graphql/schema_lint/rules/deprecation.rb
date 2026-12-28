@@ -85,7 +85,8 @@ module GraphQL
         metadata "require-deprecation-date", :deprecation, :warning, "Set and enforce a removal date for deprecated elements."
         option :source, type: :enum, default: "reason", values: %w[reason argument]
         option :pattern, type: :regexp, default: "(\\d{4}-\\d{2}-\\d{2})"
-        option :argument, type: :string, default: "deletionDate"
+        option :argument, type: :string, default: "deletionDate",
+          description: "With `source: argument`, define `@deprecated` with this argument in the schema."
         option :date_format, type: :string, default: "%Y-%m-%d"
         option :overdue, type: :enum, default: "error", values: %w[off info warning error]
         message :violation, "%{coordinate} is deprecated without a valid removal date."
