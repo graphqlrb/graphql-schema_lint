@@ -35,10 +35,6 @@ module GraphQL
         only = Array(settings["only"])
         except = Array(settings["except"])
         entries = settings.fetch("rules", {})
-        unless entries.is_a?(Hash)
-          raise LintCore::InputError, "rules must be a mapping."
-        end
-
         (entries.keys | only | except).each { |id| validate_rule!(id, registered) }
 
         entries.filter_map do |id, rule_settings|
@@ -48,24 +44,15 @@ module GraphQL
           when Hash then rule_settings
           else {"severity" => rule_settings}
           end
-          unknown = rule_settings.keys - %w[severity options exclude]
-          unless unknown.empty?
-            raise LintCore::InputError, "Unknown rule settings for #{id}: #{unknown.join(", ")}"
-          end
-
           klass = registered.fetch(id)
-          severity = rule_settings.fetch("severity", klass.default_severity).to_s
+          severity = rule_settings.fetch("severity", klass.default_severity || "warning").to_s
           unless %w[error warning info off].include?(severity)
             raise LintCore::InputError, "Invalid severity in rules.#{id}.severity: #{severity}"
-          end
-          exclusions = rule_settings.fetch("exclude", [])
-          unless exclusions.is_a?(Array) && exclusions.all?(String)
-            raise LintCore::InputError, "rules.#{id}.exclude must be a list of patterns."
           end
           options = klass.resolve_options(rule_settings.fetch("options", {}))
           next if severity == "off" || (!only.empty? && !only.include?(id)) || except.include?(id)
 
-          [klass, options, severity.to_sym, exclusions]
+          [klass, options, severity.to_sym, rule_settings.fetch("exclude", [])]
         end
       end
 

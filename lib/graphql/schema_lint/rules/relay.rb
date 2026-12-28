@@ -146,27 +146,11 @@ module GraphQL
             missing << "node: Node"
           else
             interface = options[:node_must_implement]
-            missing << "node implements #{interface}" if interface && !implements?(returned, interface)
+            missing << "node implements #{interface}" if interface && !returned.interfaces.include?(interface)
             name = "#{returned.name}Edge"
             missing << "edge name #{name}" if options[:match_node_name] && type.name != name
           end
           violation(type, expected: missing.join(", ")) unless missing.empty?
-        end
-
-        private
-
-        def implements?(type, interface)
-          seen = {}
-          pending = type.interfaces.dup
-          until pending.empty?
-            name = pending.pop
-            return true if name == interface
-            next if seen[name]
-
-            seen[name] = true
-            pending.concat(@index.types[name].interfaces) if @index.types[name]
-          end
-          false
         end
       end
 

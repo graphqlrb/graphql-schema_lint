@@ -25,8 +25,6 @@ module GraphQL
             yield :on_field, field
             applications(field) { |app| yield :on_directive_application, app }
             field.arguments.each_value do |arg|
-              next unless application_member?(arg)
-
               yield :on_argument, arg
               applications(arg) { |app| yield :on_directive_application, app }
             end
@@ -50,8 +48,6 @@ module GraphQL
 
           yield :on_directive_definition, directive
           directive.arguments.each_value do |arg|
-            next unless application_member?(arg)
-
             yield :on_argument, arg
             applications(arg) { |app| yield :on_directive_application, app }
           end

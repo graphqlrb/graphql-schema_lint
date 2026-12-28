@@ -256,6 +256,12 @@ class TestRuleOptions < Minitest::Test
       [{"mode" => "non_null", "roots" => ["subscription"]}, "schema { query: Query subscription: S } type Query { a: Int } type S { a: Int! b: [Int!] }", ["S.b"]]
     ],
     "directive-usage" => [
+      [{"requirements" => [{"directive" => "d", "action" => "require"}]},
+        "directive @d(n: Int) on SCALAR | INPUT_OBJECT | FIELD_DEFINITION | ARGUMENT_DEFINITION scalar S type Query { a(i: I): S } input I { a: Int } enum E { A }",
+        ["@d(n:) required", "I required", "Query.a required", "Query.a(i:) required", "S required"]],
+      [{"requirements" => [{"directive" => "d", "action" => "require"}]},
+        "directive @d on INTERFACE | ENUM_VALUE | INPUT_FIELD_DEFINITION type Query { a(i: I): E } interface N { a: Int } input I { a: Int } enum E { A }",
+        ["E.A required", "I.a required", "N required"]],
       [{"requirements" => [{"directive" => "d", "action" => "forbid", "kinds" => ["enum_value"]}]},
         "directive @d on ENUM_VALUE | FIELD_DEFINITION type Query { a: E @d } enum E { A @d B }", ["E.A forbidden"]],
       [{"requirements" => [{"directive" => "d", "action" => "require", "kinds" => ["object_type"]}]},

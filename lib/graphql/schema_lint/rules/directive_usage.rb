@@ -6,6 +6,9 @@ module GraphQL
       class DirectiveUsage < BuiltinRule
         metadata "directive-usage", :custom, :error, "Apply project-specific schema directive requirements."
         option :requirements, type: :array, default: []
+        LOCATIONS = {
+          field: "FIELD_DEFINITION", argument: "ARGUMENT_DEFINITION", input_field: "INPUT_FIELD_DEFINITION", enum_value: "ENUM_VALUE"
+        }.freeze
         fingerprint_keys :directive, :requirement
         message :required, "%{coordinate} must have a valid @%{directive} directive."
         suggestion :required, "Add @%{directive} with the configured arguments."
@@ -16,7 +19,7 @@ module GraphQL
         message :custom, "%{text}"
         suggestion :custom, "Update the schema element to match the directive requirement."
 
-        on_elements
+        on_elements :type, :field, :argument, :input_field, :enum_value
 
         def self.resolve_options(settings)
           options = super
@@ -27,7 +30,6 @@ module GraphQL
         end
 
         def self.normalize_requirement(requirement, index)
-          requirement = requirement.transform_keys(&:to_s) if requirement.is_a?(Hash)
           path = "directive-usage.requirements[#{index}]"
           unless requirement.is_a?(Hash) && (requirement.keys - %w[directive action kinds targets arguments message]).empty? &&
               requirement["directive"].is_a?(String) && %w[require forbid].include?(requirement["action"])
@@ -48,7 +50,7 @@ module GraphQL
           if requirement.key?("message") && !requirement["message"].is_a?(String)
             raise LintCore::InputError, "#{path}.message must be a string."
           end
-          patterns = patterns.transform_keys(&:to_s).transform_values { |pattern| Regexp.new(pattern, timeout: 1.0) }
+          patterns = patterns.transform_values { |pattern| Regexp.new(pattern, timeout: 1.0) }
           requirement.merge("arguments" => patterns)
         rescue RegexpError => error
           raise LintCore::InputError, "Invalid regular expression in #{path}.arguments: #{error.message}"
@@ -69,17 +71,21 @@ module GraphQL
         private
 
         def check(member, event)
-          return unless member.respond_to?(:directives)
-
           kind = event == :type ? "#{member.kind}_type" : event.to_s
           @requirements.each do |requirement, offset|
             kinds = requirement.fetch("kinds", [])
             targets = requirement.fetch("targets", [])
-            next unless kinds.empty? || kinds.include?(kind)
+            next unless kinds.empty? ? allowed_at?(requirement, member, event) : kinds.include?(kind)
             next unless targets.empty? || collection_matches?(targets, member.coordinate)
 
             check_requirement(requirement, member, offset)
           end
+        end
+
+        # A requirement without kinds covers the elements that can have the directive.
+        def allowed_at?(requirement, member, event)
+          location = LOCATIONS[event] || member.kind.to_s.upcase
+          @index.directives.fetch(requirement.fetch("directive")).locations.include?(location)
         end
 
         def check_requirement(requirement, member, offset)

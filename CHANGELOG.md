@@ -6,3 +6,5 @@
 - Link each rule in SARIF reports to its description, which GitHub code scanning shows.
 - Read removal dates from an argument of `@deprecated` without a skipped schema check. `require-deprecation-date` with `source: argument` rejected every schema that defines the argument.
 - Check only the types that match `connection_pattern` when `pagination-arguments` is off. Types that end in `Connection` were checked too.
+- Apply a `directive-usage` requirement without `kinds` only where the directive is allowed. It also reported directive definitions, which cannot have directives.
+- Report a custom rule without `default_severity` as a warning. Turning it on with `true` stopped the command.

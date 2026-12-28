@@ -63,7 +63,6 @@ module GraphQL
         super
         @coordinate_patterns = {}
         @index = context.fetch(:index)
-        @settings = context.fetch(:config)
         @sources = context.fetch(:sources)
         @rule_options = context.fetch(:rule_options)
       end

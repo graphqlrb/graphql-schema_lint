@@ -296,6 +296,16 @@ class TestSchemaLint < Minitest::Test
       result.diagnostics.map { |item| [item.rule_id, (item.message if item.rule_id == "core/rule-error")] }.sort_by(&:first)
   end
 
+  def test_a_rule_without_a_severity_warns
+    rule = Class.new(GraphQL::SchemaLint::Rule) do
+      id "acme/plain"
+      def on_field(field) = report(field, :found)
+    end
+    GraphQL::SchemaLint.register_rule(rule)
+    result = run_sdl("type Query { a: ID }", "rules" => {"acme/plain" => true})
+    assert_equal [["acme/plain", :warning]], result.diagnostics.map { |item| [item.rule_id, item.severity] }
+  end
+
   def test_debug_prints_the_backtrace_of_an_error
     rule = Class.new(GraphQL::SchemaLint::Rule) do
       id "acme/raising"

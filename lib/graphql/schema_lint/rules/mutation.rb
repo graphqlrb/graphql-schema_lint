@@ -121,7 +121,6 @@ module GraphQL
         def self.required_field?(item)
           return false unless item.is_a?(Hash)
 
-          item = item.transform_keys(&:to_s)
           (item.keys - %w[name type]).empty? && item["name"].is_a?(String) &&
             (!item.key?("type") || item["type"].is_a?(String))
         end

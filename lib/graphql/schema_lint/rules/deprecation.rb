@@ -12,14 +12,6 @@ module GraphQL
         def application(member)
           member.directives.find { |item| item.name == "deprecated" }
         end
-
-        def reason(member)
-          directive = application(member)
-          return member.deprecation&.reason unless directive
-          return DEFAULT_REASON unless directive.arguments.key?("reason")
-
-          directive.arguments.fetch("reason").value
-        end
       end
 
       class RequireDeprecationReason < DeprecationRule
@@ -31,9 +23,9 @@ module GraphQL
         private
 
         def check(member, _event)
-          return unless member.deprecation || application(member)
+          return unless member.deprecation
 
-          text = reason(member)
+          text = member.deprecation.reason
           missing_default = options[:treat_default_reason_as_missing] && text == DEFAULT_REASON
           violation(member) if subject_blank?(text) || missing_default
         end
@@ -52,9 +44,9 @@ module GraphQL
         private
 
         def check(member, _event)
-          return unless member.deprecation || application(member)
+          return unless member.deprecation
 
-          text = reason(member).to_s
+          text = member.deprecation.reason.to_s
           length = options[:min_length]
           pattern = options[:pattern]
           violation(member) if (length && text.length < length) || (pattern && !pattern.match?(text))
@@ -102,7 +94,7 @@ module GraphQL
         private
 
         def check(member, _event)
-          return unless member.deprecation || application(member)
+          return unless member.deprecation
 
           date = date_for(member)
           if date.nil?
@@ -114,9 +106,9 @@ module GraphQL
 
         def date_for(member)
           text = if options[:source] == "argument"
-            application(member)&.arguments&.fetch(options[:argument], nil)&.value
+            application(member).arguments[options[:argument]]&.value
           else
-            match = options[:pattern].match(reason(member).to_s)
+            match = options[:pattern].match(member.deprecation.reason.to_s)
             match[1] if match && match.length > 1
           end
           return unless text.is_a?(String)
