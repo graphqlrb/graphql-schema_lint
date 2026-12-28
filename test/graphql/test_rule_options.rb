@@ -270,6 +270,30 @@ class TestRuleOptions < Minitest::Test
     end
   end
 
+  def test_suggestions_name_the_expected_definition
+    roots = "type Query { a: Int }"
+    {
+      ["mutation-input-argument", {}, "#{roots} type Mutation { save(id: ID): Int }"] =>
+        "Use `input: SaveInput!` and keep only permitted additional arguments.",
+      ["mutation-input-argument", {"type_naming" => nil, "require_non_null" => false}, "#{roots} type Mutation { save(input: Data, id: ID): Int } input Data { a: Int }"] =>
+        "Use `input: Data` and keep only permitted additional arguments.",
+      ["mutation-input-argument", {"type_naming" => nil}, "#{roots} type Mutation { save(input: ID): Int }"] =>
+        "Use `input: SaveInput!` and keep only permitted additional arguments.",
+      ["mutation-payload-type", {"naming" => "{FieldName}Result"}, "#{roots} type Mutation { save: Int }"] => "Return a dedicated payload such as `SaveResult`.",
+      ["mutation-payload-type", {"naming" => nil}, "#{roots} type Mutation { save: Int }"] => "Return a dedicated payload such as `SavePayload`.",
+      ["root-field-nullability", {}, "type Query { a: [Int!]! }"] => "Change the return type to `[Int!]`.",
+      ["root-field-nullability", {"mode" => "non_null"}, "type Query { a: [Int!] }"] => "Change the return type to `[Int!]!`.",
+      ["no-typename-prefix", {}, "type Query { a: User } type User { userFullName: Int }"] => "Remove the type name prefix and use a name such as `fullName`.",
+      ["no-typename-prefix", {}, "type Query { a: User } type User { user: Int }"] => "Remove the type name prefix and use a name such as `name`.",
+      ["naming-convention", {}, "type Query { user_name: Int }"] => "Choose a name such as `userName`.",
+      ["alphabetize", {}, "type Query { b: Int a: Int }"] => "Use this order: a, b.",
+      ["pagination-arguments", {"direction" => "both"}, "type Query { a(first: Int, after: Int): AConnection } type AConnection { a: Int }"] =>
+        "Add or correct these arguments: after: String, last: Int, before: String."
+    }.each do |(rule, options, sdl), suggestion|
+      assert_equal [suggestion], lint(rule, options, sdl).diagnostics.map(&:suggestion)
+    end
+  end
+
   def test_overdue_sets_the_severity
     result = lint("require-deprecation-date", {"overdue" => "info"}, 'type Query { a: Int @deprecated(reason: "2020-01-01") }')
     assert_equal [:info], result.diagnostics.map(&:severity)
