@@ -36,6 +36,7 @@ class TestRuleOptions < Minitest::Test
     ],
     "require-description" => [
       [{}, DESCRIBED, %w[E I N O Query S U]],
+      [{}, "#{USERS} type Query { a: Int }", %w[PageInfo Query User]],
       [{"targets" => %w[object_types enum_types]}, DESCRIBED, %w[E O Query]],
       [{"targets" => %w[interface_types union_types input_object_types scalar_types]}, DESCRIBED, %w[I N S U]],
       [{"targets" => %w[fields]}, DESCRIBED, %w[I.f O.f Query.e Query.i Query.o Query.s Query.u]],
@@ -79,7 +80,7 @@ class TestRuleOptions < Minitest::Test
         }
       GRAPHQL
       [{}, "type Query {\n      # Behind the field below.\n  a: Int\n}", ["Query.a"]],
-      [{}, "type Query {\n                 # Behind both fields below.\nx: Int a: Int }", ["Query.x"]]
+      [{}, "type Query {\n                 # Behind both fields below.\nx: Int a: Int\n}", ["Query.x"]]
     ],
     "require-deprecation-reason" => [
       [{}, 'type Query { a: Int @deprecated(reason: " ") b(c: Int @deprecated): E } enum E { A @deprecated(reason: "No longer supported") B }',

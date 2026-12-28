@@ -183,12 +183,12 @@ class TestSchemaLint < Minitest::Test
     schema = GraphQL::Schema.from_definition('"Find a user." type Query { id: ID }')
     result = GraphQL::SchemaLint.run(config: {
       extends: [], schema: {sources: [schema]},
-      rules: {"description-style" => true, "no-hashtag-description" => true}
+      rules: {"no-hashtag-description" => true, "description-style" => true, "alphabetize" => true}
     })
 
     assert_equal 0, result.exit_status, result.reportable.map(&:message).join("\n")
-    assert_equal ["core/limited-input"], result.reportable.map(&:rule_id)
-    assert_match(/description-style/, result.reportable.first.message)
+    assert_equal [["core/limited-input", "Rules requiring original SDL were skipped: alphabetize, description-style, no-hashtag-description"]],
+      result.reportable.map { |item| [item.rule_id, item.message] }
   end
 
   def test_custom_rule_can_access_referenced_types
@@ -425,6 +425,29 @@ class TestSchemaLint < Minitest::Test
     assert_includes output.string, "\nInvalid:\n#{example.fetch("invalid")}"
     assert_includes output.string, "\nValid:\n#{example.fetch("valid")}"
     assert_nil GraphQL::SchemaLint.examples("acme/mutation-result")
+  end
+
+  def test_a_builtin_rule_checks_every_element_unless_it_names_some
+    all = Class.new(GraphQL::SchemaLint::BuiltinRule) do
+      metadata "acme/all-elements", :custom, :info, "Reports every element."
+      on_elements
+      def check(member, _event) = violation(member)
+    end
+    some = Class.new(all) do
+      metadata "acme/some-elements", :naming, :warning, "Reports fields."
+      on_elements :field, method: :check_field
+      def check(*) = nil
+      def check_field(member, _event) = violation(member)
+    end
+    [all, some].each { |rule| GraphQL::SchemaLint.register_rule(rule) }
+    sdl = "directive @d(a: Int) on FIELD type Query { b(i: I): E } input I { c: Int } enum E { V }"
+    found = run_sdl(sdl, "rules" => {"acme/all-elements" => true, "acme/some-elements" => true}).diagnostics.group_by(&:rule_id)
+    assert_equal ["@d", "@d(a:)", "E", "E.V", "I", "I.c", "Query", "Query.b", "Query.b(i:)"], found.fetch("acme/all-elements").map(&:coordinate).sort
+    assert_equal [["Query.b", :warning]], found.fetch("acme/some-elements").map { |item| [item.coordinate, item.severity] }
+
+    output = StringIO.new
+    GraphQL::SchemaLint::CLI.run(%w[rules], stdout: output)
+    assert_equal ["acme/all-elements\tcustom\tinfo", "acme/some-elements\tnaming\twarning"], output.string.lines(chomp: true).grep(/-elements/)
   end
 
   def test_loads_the_configured_extensions
