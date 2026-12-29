@@ -28,6 +28,12 @@ class TestRuleOptions < Minitest::Test
         "type Query { a: Color b: ColorEnum c: Node d: INode } enum Color { A } enum ColorEnum { A } interface Node { a: Int } interface INode { a: Int }",
         ["Color", "Node"]]
     ],
+    "no-similar-names" => [
+      [{}, "directive @d(a_b: Int aB: Int) on FIELD type Query { a(userID: ID userId: ID user: ID): Int A: Int _a: Int a_: Int }",
+        ["@d(aB:)", "Query.A", "Query.a(userId:)", "Query.a_"]],
+      [{}, "type Query { a(by: By): E b(by: By): E } input By { foo_bar: Int fooBar: Int foobar: Int } enum E { a A b }",
+        ["By.fooBar", "By.foobar", "E.A"]]
+    ],
     "no-typename-prefix" => [
       [{"case_sensitive" => true}, "type Query { user: User } type User { userName: Int UserName: Int }", ["User.UserName"]],
       [{}, "type Query { a(user: User): Int } input User { userName: Int }", []],

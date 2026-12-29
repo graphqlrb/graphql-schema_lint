@@ -5,6 +5,12 @@ naming-convention:
   options: {}
   coordinates:
   - legacy_user
+no-similar-names:
+  invalid: 'type Query { sort(by: Sort): Int } enum Sort { created_asc CREATED_ASC }'
+  valid: 'type Query { sort(by: Sort): Int } enum Sort { CREATED_ASC CREATED_DESC }'
+  options: {}
+  coordinates:
+  - Sort.CREATED_ASC
 no-typename-prefix:
   invalid: 'type Query { user: User } type User { userName: String }'
   valid: 'type Query { user: User } type User { name: String }'

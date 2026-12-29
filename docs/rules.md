@@ -321,6 +321,24 @@ type Query { id: ID }
 type Query { id: ID }
 ```
 
+## `no-similar-names`
+
+Avoid names in one type, field, or directive that differ only in case or underscores, such as `userID` and `userId`. Clients in languages with other naming conventions convert both to the same name.
+
+Default severity `warning`.
+
+### Invalid example
+
+```graphql
+type Query { sort(by: Sort): Int } enum Sort { created_asc CREATED_ASC }
+```
+
+### Valid example
+
+```graphql
+type Query { sort(by: Sort): Int } enum Sort { CREATED_ASC CREATED_DESC }
+```
+
 ## `no-typename-prefix`
 
 Avoid repeating a type name at the start of its fields.

@@ -1,5 +1,6 @@
 rules:
   naming-convention: error
+  no-similar-names: warning
   no-typename-prefix: warning
   require-description: warning
   no-empty-description: error

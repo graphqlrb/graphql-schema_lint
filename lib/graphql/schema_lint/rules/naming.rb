@@ -50,6 +50,29 @@ module GraphQL
         end
       end
 
+      class NoSimilarNames < BuiltinRule
+        metadata "no-similar-names", :naming, :warning, "Avoid names in one type, field, or directive that differ only in case or underscores, such as `userID` and `userId`. Clients in languages with other naming conventions convert both to the same name."
+        message :violation, "%{coordinate} differs from `%{other}` only in case or underscores."
+        suggestion :violation, "Rename one of them, or deprecate it."
+
+        def on_type(type)
+          [type.fields, type.input_fields, type.values].each { |members| check(members) }
+        end
+
+        def on_field(field) = check(field.arguments)
+        def on_directive_definition(directive) = check(directive.arguments)
+
+        private
+
+        def check(members)
+          members.values.group_by { |member| member.name.downcase.gsub(/(?<=[^_])_/, "") }.each_value do |first, *others|
+            others.each do |member|
+              violation(member, location: :name, other: first.name, related: [{location: first.name_location, message: "Similar name"}])
+            end
+          end
+        end
+      end
+
       class NoTypenamePrefix < BuiltinRule
         metadata "no-typename-prefix", :naming, :warning, "Avoid repeating a type name at the start of its fields."
         option :case_sensitive, type: :boolean, default: false
