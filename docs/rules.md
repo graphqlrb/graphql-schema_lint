@@ -373,7 +373,7 @@ Default severity `warning`.
 
 - `element_kinds`. Type `string_list`. Default `["object","interface","union"]`. Values `object`, `interface`, `union`, `enum`, `scalar`.
 - `connection_pattern`. Type `string`. Default `"*Connection"`.
-- `allow`. Type `coordinate_patterns`. Default `[]`.
+- `allow`. Type `coordinate_patterns`. Default `["*.errors","*.*Errors"]`.
 
 ### Invalid example
 

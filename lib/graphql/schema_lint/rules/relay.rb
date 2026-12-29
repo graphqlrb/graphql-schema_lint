@@ -68,7 +68,7 @@ module GraphQL
         metadata "no-unpaginated-list", :pagination, :warning, "Use pagination for lists of composite schema types."
         option :element_kinds, type: :string_list, default: %w[object interface union], values: OUTPUT_KINDS
         option :connection_pattern, type: :string, default: "*Connection"
-        option :allow, type: :coordinate_patterns, default: []
+        option :allow, type: :coordinate_patterns, default: ["*.errors", "*.*Errors"]
         message :violation, "%{coordinate} returns an unpaginated list."
         suggestion :violation, "Return a connection such as `%{type}Connection` and add pagination arguments."
 

@@ -10,3 +10,5 @@
 - Apply a `directive-usage` requirement without `kinds` only where the directive is allowed. It also reported directive definitions, which cannot have directives.
 - Report a custom rule without `default_severity` as a warning. Turning it on with `true` stopped the command.
 - Name the one member to move when `alphabetize` finds a wrong order. The message listed every member, up to 7,000 characters for a large type. The JSON report still has the whole order.
+- Allow lists of errors, such as `errors: [UserError!]!`, in `no-unpaginated-list` by default. They were 607 of the 851 lists that it reported in Saleor's schema.
+- Name the field to add when a type has no identifier. `strict-id-in-types` told to keep one of the 0 identifiers.

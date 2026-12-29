@@ -11,6 +11,8 @@ module GraphQL
         option :exclude, type: :coordinate_patterns, default: ["PageInfo"]
         message :violation, "%{coordinate} has %{count} matching identifiers and must have exactly one."
         suggestion :violation, "Keep one identifier with an accepted name and type."
+        message :missing, "%{coordinate} has no identifier."
+        suggestion :missing, "Add the field `%{name}: %{type}`, or exclude the type if its objects have no identity."
 
         def on_object_type(type)
           return if type.root_kind || type.name.end_with?(*options[:exclude_suffixes])
@@ -19,7 +21,9 @@ module GraphQL
           count = type.fields.values.count do |field|
             options[:accepted_names].include?(field.name) && options[:accepted_types].include?(field.type.to_s)
           end
-          violation(type, count:) unless count == 1
+          return violation(type, :missing, name: options[:accepted_names].first, type: options[:accepted_types].first) if count.zero?
+
+          violation(type, count:) if count > 1
         end
       end
 

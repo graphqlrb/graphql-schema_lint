@@ -181,6 +181,7 @@ class TestRuleOptions < Minitest::Test
     ],
     "no-unpaginated-list" => [
       [{}, "#{USERS} type Query { a: [User!]! b: UserConnection c: [E] } enum E { A } type UserConnection { edges: [UserEdge] nodes: [User] } type UserEdge { related: [User] }", ["Query.a"]],
+      [{}, "#{USERS} type Query { errors: [User] userErrors: [User] terrors: [User] }", ["Query.terrors"]],
       [{"element_kinds" => ["enum"], "allow" => ["Query.b"]}, "#{USERS} type Query { a: [E] b: [E] c: [User] } enum E { A }", ["Query.a"]],
       [{"connection_pattern" => "*Page"}, "#{USERS} type Query { a: UserPage b: UserConnection } type UserPage { a: [User] } type UserConnection { a: [User] }", ["UserConnection.a"]]
     ],
@@ -233,10 +234,10 @@ class TestRuleOptions < Minitest::Test
       [{"cursor_nullable" => false}, "#{USERS} type Query { a: AConnection } type AConnection { a: Int }", ["PageInfo violation"]]
     ],
     "strict-id-in-types" => [
-      [{}, "#{USERS} type Query { a: APayload b: AConnection c: AEdge d: B e: I } type APayload { a: Int } type AConnection { a: Int } type AEdge { a: Int } type B { a: Int } interface I { a: Int }", ["B"]],
+      [{}, "#{USERS} type Query { a: APayload b: AConnection c: AEdge d: B e: I } type APayload { a: Int } type AConnection { a: Int } type AEdge { a: Int } type B { a: Int } interface I { a: Int }", ["B missing"]],
       [{"accepted_names" => %w[id uuid], "accepted_types" => ["ID!", "Int!"]},
-        "#{USERS} type Query { a: A b: B c: C } type A { uuid: Int! } type B { id: ID! uuid: ID! } type C { id: ID }", %w[B C]],
-      [{"exclude_suffixes" => ["Ref"], "exclude" => ["A*"]}, "#{USERS} type Query { a: A b: BRef c: CEdge } type A { a: Int } type BRef { a: Int } type CEdge { a: Int }", %w[CEdge PageInfo]]
+        "#{USERS} type Query { a: A b: B c: C } type A { uuid: Int! } type B { id: ID! uuid: ID! } type C { id: ID }", ["B violation", "C missing"]],
+      [{"exclude_suffixes" => ["Ref"], "exclude" => ["A*"]}, "#{USERS} type Query { a: A b: BRef c: CEdge } type A { a: Int } type BRef { a: Int } type CEdge { a: Int }", ["CEdge missing", "PageInfo missing"]]
     ],
     "no-unreachable-types" => [
       [{}, "directive @unused on FIELD type Query { a: Int }", []],
@@ -307,6 +308,10 @@ class TestRuleOptions < Minitest::Test
       ["alphabetize", {}, "type Query { b: Int a: Int }"] => "Put `a` before it.",
       ["naming-convention", {"fields" => {"style" => "camelCase", "forbidden_names" => ["userName"]}}, "type Query { user_name: Int }"] =>
         "Choose a name that matches the configured convention for this element.",
+      ["strict-id-in-types", {}, "type Query { a: A } type A { id: ID }"] =>
+        "Add the field `id: ID!`, or exclude the type if its objects have no identity.",
+      ["strict-id-in-types", {"accepted_names" => %w[id uuid]}, "type Query { a: A } type A { id: ID! uuid: ID! }"] =>
+        "Keep one identifier with an accepted name and type.",
       ["mutation-payload-fields", {"required_fields" => [{"name" => "errors"}]}, "#{roots} type Mutation { a: A } type A { ok: Int }"] =>
         "Add `errors` to the payload.",
       ["mutation-payload-fields", {"required_fields" => [{"name" => "ok", "type" => "Boolean!"}]}, "#{roots} type Mutation { a: A } type A { ok: Int }"] =>
