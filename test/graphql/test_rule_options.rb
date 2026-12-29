@@ -173,6 +173,9 @@ class TestRuleOptions < Minitest::Test
         ["B query", "C query"]]
     ],
     "pagination-arguments" => [
+      [{}, "scalar Cursor enum E { A } type Query { a(first: Int, after: ID): AConnection b(first: Int, after: Cursor!): AConnection " \
+        "c(first: Int, after: Int): AConnection d(first: Int, after: [ID]): AConnection e(first: Int, after: E): AConnection } type AConnection { a: Int }",
+        ["Query.c", "Query.d", "Query.e"]],
       [{"direction" => "forward"}, "type Query { a(first: Int, after: String): AConnection b(last: Int, before: String): AConnection } type AConnection { a: Int }", ["Query.b"]],
       [{"direction" => "backward"}, "type Query { a(first: Int, after: String): AConnection b(last: Int, before: String): AConnection } type AConnection { a: Int }", ["Query.a"]],
       [{"direction" => "both"},
@@ -212,6 +215,8 @@ class TestRuleOptions < Minitest::Test
         GRAPHQL
     ],
     "edge-type-structure" => [
+      [{}, "scalar Cursor type Query { a: AEdge b: BEdge c: CEdge d: DEdge e: EEdge } type AEdge { cursor: String node: ID } type BEdge { cursor: ID! node: ID } " \
+        "type CEdge { cursor: Cursor node: ID } type DEdge { cursor: Float! node: ID } type EEdge { cursor: [String!]! node: ID }", ["DEdge", "EEdge"]],
       [{}, <<~GRAPHQL, ["AEdge", "BEdge", "CEdge"]],
         #{USERS}
         type Query { a: AEdge b: BEdge c: CEdge d: DEdge e: User }

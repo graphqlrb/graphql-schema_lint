@@ -103,6 +103,19 @@ class TestSchemaLint < Minitest::Test
     assert_empty result.reportable
   end
 
+  def test_a_comment_below_a_description_is_a_note_for_maintainers
+    result = run_sdl("type Query {\n  \"Documented\"\n  # Used by billing\n  a: Int\n  # Forgotten\n  b: Int\n}", "rules" => {"no-hashtag-description" => true})
+    assert_equal ["Query.b"], result.reportable.map(&:coordinate)
+  end
+
+  def test_points_at_the_definition_or_at_its_description
+    sdl = "type Query {\n  \"\"\"\n  the name\n  \"\"\"\n  user_name: Int!\n  \" \"\n  b: Int\n}"
+    rules = {"root-field-nullability" => true, "naming-convention" => true, "description-format" => {"options" => {"end_with_period" => true, "max_length" => 3, "forbidden_patterns" => ["name"]}},
+             "description-style" => true, "no-empty-description" => true}
+    found = run_sdl(sdl, "rules" => rules).reportable.group_by(&:rule_id).transform_values { |items| items.map { |item| item.location.line }.uniq }
+    assert_equal({"description-format" => [2, 6], "description-style" => [6], "naming-convention" => [5], "no-empty-description" => [6], "root-field-nullability" => [5]}, found.sort.to_h)
+  end
+
   def test_alphabetize_names_the_member_to_move_and_keeps_the_whole_order
     finding, *others = run_sdl("type Query { a: ID d: ID c: ID b: ID }", "rules" => {"alphabetize" => true}).reportable
     assert_empty others

@@ -35,7 +35,7 @@ module GraphQL
         private
 
         def check(member, _event)
-          violation(member) if member.description && subject_blank?(member.description)
+          violation(member, location: :description) if member.description && subject_blank?(member.description)
         end
       end
 
@@ -51,7 +51,7 @@ module GraphQL
 
         def check(member, _event)
           style = member.description_style
-          violation(member, style: options[:style]) if style && style.to_s != options[:style]
+          violation(member, location: :description, style: options[:style]) if style && style.to_s != options[:style]
         end
       end
 
@@ -85,11 +85,11 @@ module GraphQL
           return unless member.description && targets?(member, event)
 
           text = member.description.strip
-          violation(member, :capitalized) if options[:capitalized] && /\A[a-z]/.match?(text)
-          violation(member, :end_with_period) if options[:end_with_period] && !text.end_with?(".", "。")
+          violation(member, :capitalized, location: :description) if options[:capitalized] && /\A[a-z]/.match?(text)
+          violation(member, :end_with_period, location: :description) if options[:end_with_period] && !text.end_with?(".", "。")
           max = options[:max_length]
-          violation(member, :max_length, max:) if max && text.length > max
-          violation(member, :forbidden_pattern) if options[:forbidden_patterns].any? { |pattern| pattern.match?(text) }
+          violation(member, :max_length, location: :description, max:) if max && text.length > max
+          violation(member, :forbidden_pattern, location: :description) if options[:forbidden_patterns].any? { |pattern| pattern.match?(text) }
         end
       end
 

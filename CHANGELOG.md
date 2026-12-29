@@ -13,3 +13,5 @@
 - Allow lists of errors, such as `errors: [UserError!]!`, in `no-unpaginated-list` by default. They were 607 of the 851 lists that it reported in Saleor's schema.
 - Name the field to add when a type has no identifier. `strict-id-in-types` told to keep one of the 0 identifiers.
 - Accept acronyms in the names of mutation inputs and payloads, such as `UpdateCRMActivityInput` for `updateCRMActivity`. Only `UpdateCrmActivityInput` was accepted.
+- Report the line of a definition below its description, except in the rules about descriptions.
+- Accept every cursor type that the Relay specification allows, such as `ID`, a custom scalar, and a nullable `String`. `edge-type-structure` accepted only `String!`, and `pagination-arguments` only `String`. The options `cursor_types` and `cursor_type` still restrict them.

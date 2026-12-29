@@ -149,14 +149,14 @@ directive @auth(role: String) on FIELD_DEFINITION type Query { me: ID @auth(role
 
 ## `edge-type-structure`
 
-Define edges with a cursor and a single node.
+Define edges with a cursor and a single node. A cursor has any type that serializes as a string, or one of the `cursor_types`.
 
 Default severity `error`.
 
 ### Options
 
 - `edge_pattern`. Type `string`. Default `"*Edge"`.
-- `cursor_types`. Type `string_list`. Default `["String!"]`.
+- `cursor_types`. Type `string_list`. Default `null`.
 - `node_kinds`. Type `string_list`. Default `["object","interface","union","enum","scalar"]`. Values `object`, `interface`, `union`, `enum`, `scalar`.
 - `node_must_implement`. Type `string`. Default `null`.
 - `match_node_name`. Type `boolean`. Default `false`.
@@ -435,7 +435,7 @@ type Query { users: UserConnection } type UserConnection { pageInfo: PageInfo! }
 
 ## `pagination-arguments`
 
-Declare count and cursor arguments on paginated fields.
+Declare count and cursor arguments on paginated fields. A cursor has any type that serializes as a string, or the `cursor_type`.
 
 Default severity `error`.
 
@@ -444,7 +444,7 @@ Default severity `error`.
 - `targets`. Type `hash`. Default `{"return_type_pattern":"*Connection","coordinates":[]}`.
 - `direction`. Type `enum`. Default `"either"`. Values `forward`, `backward`, `both`, `either`.
 - `count_type`. Type `string`. Default `"Int"`.
-- `cursor_type`. Type `string`. Default `"String"`.
+- `cursor_type`. Type `string`. Default `null`.
 - `argument_names`. Type `hash`. Default `{"first":"first","after":"after","last":"last","before":"before"}`.
 
 ### Invalid example

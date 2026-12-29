@@ -8,6 +8,11 @@ module GraphQL
 
         private
 
+        # A cursor serializes as a string, so the Relay specification also allows ID and custom scalars.
+        def cursor?(type)
+          !type.list? && @index.types[type.named]&.kind == :scalar && !%w[Boolean Float Int].include?(type.named)
+        end
+
         def connection_targets(field, settings)
           pattern = value(settings, :return_type_pattern, "*Connection")
           collection_matches?([pattern].compact, field.type.named) ||
@@ -27,12 +32,12 @@ module GraphQL
       end
 
       class PaginationArguments < RelayRule
-        metadata "pagination-arguments", :pagination, :error, "Declare count and cursor arguments on paginated fields."
+        metadata "pagination-arguments", :pagination, :error, "Declare count and cursor arguments on paginated fields. A cursor has any type that serializes as a string, or the `cursor_type`."
         option :targets, type: :hash, default: {"return_type_pattern" => "*Connection", "coordinates" => []},
           schema: {return_type_pattern: :string, coordinates: :coordinate_patterns}
         option :direction, type: :enum, default: "either", values: %w[forward backward both either]
         option :count_type, type: :string, default: "Int"
-        option :cursor_type, type: :string, default: "String"
+        option :cursor_type, type: :string, nullable: true
         option :argument_names, type: :hash, default: ARGUMENT_NAMES,
           schema: ARGUMENT_NAMES.transform_values { :string }
         message :violation, "%{coordinate} does not declare the required pagination arguments."
@@ -58,8 +63,9 @@ module GraphQL
           names.filter_map do |name|
             type = %w[first last].include?(name) ? options[:count_type] : options[:cursor_type]
             argument_name = value(options[:argument_names], name, name)
-            argument = field.arguments[argument_name]
-            "#{argument_name}: #{type}" unless argument && argument.type.named == type && !argument.type.list?
+            argument = field.arguments[argument_name]&.type
+            valid = argument && (type ? argument.named == type && !argument.list? : cursor?(argument))
+            "#{argument_name}: #{type || "String"}" unless valid
           end
         end
       end
@@ -124,9 +130,9 @@ module GraphQL
       end
 
       class EdgeTypeStructure < RelayRule
-        metadata "edge-type-structure", :relationships, :error, "Define edges with a cursor and a single node."
+        metadata "edge-type-structure", :relationships, :error, "Define edges with a cursor and a single node. A cursor has any type that serializes as a string, or one of the `cursor_types`."
         option :edge_pattern, type: :string, default: "*Edge"
-        option :cursor_types, type: :string_list, default: ["String!"]
+        option :cursor_types, type: :string_list, nullable: true
         option :node_kinds, type: :string_list, default: OUTPUT_KINDS, values: OUTPUT_KINDS
         option :node_must_implement, type: :string
         option :match_node_name, type: :boolean, default: false
@@ -138,8 +144,9 @@ module GraphQL
 
           missing = []
           missing << "object type" unless type.kind == :object
-          cursor = type.fields["cursor"]
-          missing << "cursor: #{options[:cursor_types].join(' or ')}" unless cursor && options[:cursor_types].include?(cursor.type.to_s)
+          cursor = type.fields["cursor"]&.type
+          accepted = options[:cursor_types]
+          missing << "cursor: #{(accepted || ["String!"]).join(" or ")}" unless cursor && (accepted ? accepted.include?(cursor.to_s) : cursor?(cursor))
           node = type.fields["node"]
           returned = node && @index.types[node.type.named]
           if node.nil? || node.type.list? || returned.nil? || !options[:node_kinds].include?(returned.kind.to_s)
