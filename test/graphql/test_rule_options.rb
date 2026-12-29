@@ -304,7 +304,7 @@ class TestRuleOptions < Minitest::Test
       ["no-typename-prefix", {}, "type Query { a: User } type User { userFullName: Int }"] => "Remove the type name prefix and use a name such as `fullName`.",
       ["no-typename-prefix", {}, "type Query { a: User } type User { user: Int }"] => "Remove the type name prefix and use a name such as `name`.",
       ["naming-convention", {}, "type Query { user_name: Int }"] => "Choose a name such as `userName`.",
-      ["alphabetize", {}, "type Query { b: Int a: Int }"] => "Use this order: a, b.",
+      ["alphabetize", {}, "type Query { b: Int a: Int }"] => "Put `a` before it.",
       ["naming-convention", {"fields" => {"style" => "camelCase", "forbidden_names" => ["userName"]}}, "type Query { user_name: Int }"] =>
         "Choose a name that matches the configured convention for this element.",
       ["mutation-payload-fields", {"required_fields" => [{"name" => "errors"}]}, "#{roots} type Mutation { a: A } type A { ok: Int }"] =>

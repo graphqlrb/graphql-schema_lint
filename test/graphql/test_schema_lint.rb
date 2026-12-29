@@ -103,6 +103,12 @@ class TestSchemaLint < Minitest::Test
     assert_empty result.reportable
   end
 
+  def test_alphabetize_names_the_member_to_move_and_keeps_the_whole_order
+    finding, *others = run_sdl("type Query { a: ID d: ID c: ID b: ID }", "rules" => {"alphabetize" => true}).reportable
+    assert_empty others
+    assert_equal ["Query.d", "Put `b` before it.", {order: %w[a b c d]}], [finding.coordinate, finding.suggestion, finding.data]
+  end
+
   def test_a_deprecation_date_equal_to_today_is_not_overdue
     result = run_sdl('type Query { old: ID @deprecated(reason: "Remove 2026-11-18") }',
       "rules" => {"require-deprecation-date" => true})

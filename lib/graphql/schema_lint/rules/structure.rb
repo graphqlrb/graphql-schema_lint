@@ -68,7 +68,7 @@ module GraphQL
         option :groups, type: :string_list, default: []
         requires_source_text true
         message :violation, "%{coordinate} is out of order."
-        suggestion :violation, "Use this order: %{order}."
+        suggestion :violation, "Put `%{first}` before it."
 
         def on_type(type)
           check_order(type.fields, "fields")
@@ -92,10 +92,10 @@ module GraphQL
             name = options[:order] == "alphabetical" ? member.name.downcase : member.name
             [group || options[:groups].length, name, offset]
           end.map(&:first)
-          incorrect = current.zip(expected).find { |actual, sorted| actual != sorted }
-          return unless incorrect
+          misplaced, first = current.zip(expected).find { |actual, sorted| actual != sorted }
+          return unless misplaced
 
-          violation(incorrect.first, location: :name, order: expected.map(&:name).join(", "))
+          violation(misplaced, location: :name, first: first.name, data: {order: expected.map(&:name)})
         end
       end
 
