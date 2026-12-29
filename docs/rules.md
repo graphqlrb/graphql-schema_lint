@@ -302,7 +302,7 @@ Default severity `error`.
 
 ## `no-hashtag-description`
 
-Use a GraphQL description for API documentation.
+Use a GraphQL description for API documentation. A comment on an element that has a description is allowed.
 
 Default severity `warning`.
 

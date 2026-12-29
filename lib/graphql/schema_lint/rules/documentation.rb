@@ -94,7 +94,7 @@ module GraphQL
       end
 
       class NoHashtagDescription < BuiltinRule
-        metadata "no-hashtag-description", :documentation, :warning, "Use a GraphQL description for API documentation."
+        metadata "no-hashtag-description", :documentation, :warning, "Use a GraphQL description for API documentation. A comment on an element that has a description is allowed."
         requires_source_text true
         message :violation, "%{coordinate} is preceded by a comment that will not appear in the schema."
         suggestion :violation, "Replace the comment with a GraphQL description."
