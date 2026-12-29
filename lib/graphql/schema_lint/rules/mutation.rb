@@ -50,7 +50,7 @@ module GraphQL
             return
           end
           violation(field, :list) if output.list? && !options[:allow_list]
-          violation(field, :name, expected:) if expected && output.named != expected
+          violation(field, :name, expected:) if expected && !LintCore::Naming.equivalent?(output.named, expected)
           violation(field, :shared) if options[:unique] && @usage.fetch(output.named) > 1
           mode = options[:nullability]
           if mode != "any" && output.non_null? != (mode == "non_null")
@@ -92,7 +92,7 @@ module GraphQL
 
           ref = input.type
           @index.types[ref.named]&.kind == :input_object && !ref.list? &&
-            (expected.nil? || ref.named == expected) && (!options[:require_non_null] || ref.non_null?)
+            (expected.nil? || LintCore::Naming.equivalent?(ref.named, expected)) && (!options[:require_non_null] || ref.non_null?)
         end
       end
 

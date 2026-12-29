@@ -129,6 +129,8 @@ class TestRuleOptions < Minitest::Test
         ["Query.b violation", "Query.c overdue"]]
     ],
     "mutation-payload-type" => [
+      [{}, "type Query { a: Int } type Mutation { syncCRM: SyncCRMPayload ssoSave: SSOSavePayload runJob: RunjobPayload } " \
+        "type SyncCRMPayload { a: Int } type SSOSavePayload { a: Int } type RunjobPayload { a: Int }", ["Mutation.runJob name"]],
       [{}, <<~GRAPHQL, ["Mutation.a name", "Mutation.a shared", "Mutation.b name", "Mutation.b shared", "Mutation.c list", "Mutation.d kind", "Mutation.e kind"]],
         type Query { a: Int }
         type Mutation { a: Ack b: Ack c: [CPayload] d: Int e: EPayload f: FPayload! }
@@ -143,6 +145,8 @@ class TestRuleOptions < Minitest::Test
         ["Mutation.b nullability"]]
     ],
     "mutation-input-argument" => [
+      [{}, "type Query { a: Int } type Mutation { syncCRM(input: SyncCRMInput!): Int runJob(input: RunjobInput!): Int } " \
+        "input SyncCRMInput { a: Int } input RunjobInput { a: Int }", ["Mutation.runJob"]],
       [{}, <<~GRAPHQL, ["Mutation.extra", "Mutation.list", "Mutation.name", "Mutation.nullable", "Mutation.scalar"]],
         type Query { a(b: Int): Int }
         type Mutation {
