@@ -36,7 +36,7 @@ rules:
   root-field-nullability: warning
 ```
 
-See the [rule reference](docs/rules.md) for options and examples. Run `graphql-schema-lint rules` to see preset membership. Use `--format github`, `--format json`, or `--format sarif:lint.sarif` for CI. Exit statuses are 0 for success, 1 for a failing diagnostic, 2 for invalid input or configuration, and 3 for an internal error.
+See the [rule reference](docs/rules.md) for options and examples, and the [shared configuration](https://github.com/graphqlrb/graphql-lint_core/blob/main/docs/configuration.md) for schema sources, `ignore` entries, and output formats. Run `graphql-schema-lint rules` to see preset membership. Use `--format github`, `--format json`, or `--format sarif:lint.sarif` for CI. Exit statuses are 0 for success, 1 for a failing diagnostic, 2 for invalid input or configuration, and 3 for an internal error.
 
 To adopt the linter with existing findings, commit the baseline from `baseline update`. Run `baseline prune` after fixing recorded findings.
 
